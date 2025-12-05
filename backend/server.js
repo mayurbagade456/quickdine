@@ -15,12 +15,34 @@ const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 
 const app = express();
 
-// Middleware
-app.use(cors());
+// Middleware - CORS Configuration
+const allowedOrigins = [
+    'http://localhost:5173',           // Development frontend
+    'https://beta-quickdine.netlify.app', // Production frontend
+    process.env.CLIENT_URL              // From environment variable
+].filter(Boolean); // Remove undefined values
+
+app.use(cors({
+    origin: function (origin, callback) {
+        // Allow requests with no origin (like mobile apps or curl)
+        if (!origin) return callback(null, true);
+
+        if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV === 'development') {
+            callback(null, true);
+        } else {
+            console.warn('⚠️ CORS blocked origin:', origin);
+            callback(new Error('Not allowed by CORS'));
+        }
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+}));
+
 app.use(express.json({ limit: '10mb' })); // Support base64 images
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 app.use((req, res, next) => {
-    console.log('Incoming', req.method, req.originalUrl);
+    console.log('Incoming', req.method, req.originalUrl, 'from', req.headers.origin || 'unknown origin');
     next();
 });
 
